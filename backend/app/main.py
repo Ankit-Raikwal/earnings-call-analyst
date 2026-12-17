@@ -17,7 +17,9 @@ from app.chat.answer import ask, to_json
 from app.config import settings
 from app.embeddings import EmbeddingClient, EmbeddingError, get_embedding_client
 from app.filings.tenk import ITEMS
-from app.live.session import LiveSessions
+from app.live.copilot import Copilot
+from app.live.flags import FlagChecker, call_context
+from app.live.session import LiveSession, LiveSessions
 from app.live.stt import StreamRequest, get_live_transcriber
 from app.llm import BudgetExceededError, LLMClient, LLMError, RateLimitedError, get_llm_client
 
@@ -31,6 +33,7 @@ async def lifespan(app: FastAPI):
         get_live_transcriber,
         request=StreamRequest(model=settings.live_stt_model),
         log_dir=Path(settings.live_log_dir),
+        copilot=lambda session: _make_copilot(app.state.pool, session),
     )
     worker = None
     if app.state.pool is not None and settings.worker_in_api:
@@ -48,6 +51,31 @@ async def lifespan(app: FastAPI):
                 await worker
         if app.state.pool is not None:
             await app.state.pool.close()
+
+
+async def _make_copilot(pool: asyncpg.Pool | None, session: LiveSession) -> Copilot | None:
+    """Suggestions and 10-K flags for a live session; transcript only without an LLM key
+    or a database to search."""
+    if pool is None:
+        return None
+    try:
+        llm, embeddings = get_llm_client(), get_embedding_client()
+    except (LLMError, EmbeddingError) as e:
+        logger.warning("live session %s: transcript only (%s)", session.id, e)
+        return None
+    async with pool.acquire() as conn:
+        call = await call_context(conn, session.call_id)
+    if call is None:
+        return None
+    return Copilot(
+        llm,
+        call,
+        publish=session.publish,
+        checker=FlagChecker(pool, llm, embeddings, call, model=settings.verifier_model),
+        model=settings.live_model,
+        clock=session.replay.elapsed,
+        spoken=session.spoken_at,
+    )
 
 
 async def _supervise_worker(pool: asyncpg.Pool) -> None:

@@ -18,6 +18,9 @@ clock, `received`/`published` on the session's):
     final          settled words; finals never overlap
     utterance_end  a pause after the last word
     end            the session is over: done, stopped or failed
+
+With a copilot (app.live.copilot), its speakers, suggestion, claim and window events go
+out the same way, in between.
 """
 
 import asyncio
@@ -30,6 +33,7 @@ from contextlib import aclosing, suppress
 from pathlib import Path
 from typing import IO, Any, Literal
 
+from app.live.copilot import Copilot
 from app.live.replay import Replay
 from app.live.stt import LiveTranscriber, StreamRequest, Update
 
@@ -97,6 +101,8 @@ class LiveSession:
         self._sleep = sleep
         self._subscribers: set[Subscriber] = set()
         self._task: asyncio.Task | None = None
+        # Follows the call and suggests questions and flags; set before start().
+        self.copilot: Copilot | None = None
         self._log: IO[str] | None = None
         if log_dir is not None:
             log_dir.mkdir(parents=True, exist_ok=True)
@@ -129,6 +135,10 @@ class LiveSession:
         played = min(self.replay.elapsed() * self.replay.speed, self.replay.duration)
         return self.replay.offset + played
 
+    def spoken_at(self, at: float) -> float:
+        """The session time the words at `at` in the recording were spoken."""
+        return (at - self.replay.offset) / self.replay.speed
+
     def snapshot(self) -> dict[str, Any]:
         return {
             "type": "session",
@@ -139,6 +149,7 @@ class LiveSession:
             "provider": self.provider,
             "model": self.request.model,
             "recorded": self.recorded,
+            "analysis": self.copilot is not None,
             "offset": round(self.replay.offset, 3),
             "duration": round(self.replay.duration, 3),
             "speed": self.replay.speed,
@@ -181,13 +192,25 @@ class LiveSession:
                     if (wait := update.received - self.replay.elapsed()) > 0:
                         await self._sleep(wait)
                     self.publish(update_event(update))
+                    if update.kind == "final" and self.copilot is not None:
+                        self.copilot.on_final(update)
+            if self.copilot is not None:
+                # The last windows and the claims still waiting for the verifier.
+                await self.copilot.finish()
             self._finish("done")
         except asyncio.CancelledError:
+            await self._close_copilot()
             self._finish("stopped")
             raise
         except Exception as e:
             logger.exception("live session %s failed", self.id)
+            await self._close_copilot()
             self._finish("failed", str(e))
+
+    async def _close_copilot(self) -> None:
+        if self.copilot is not None:
+            with suppress(Exception):
+                await self.copilot.aclose()
 
     def _finish(self, status: Status, error: str | None = None) -> None:
         if self.status != "live":
@@ -215,8 +238,11 @@ class LiveSessions:
         *,
         request: StreamRequest,
         log_dir: Path | None = None,
+        copilot: Callable[[LiveSession], Awaitable[Copilot | None]] | None = None,
     ) -> None:
+        """`copilot` makes the copilot for a new session, or None to transcribe only."""
         self._make_transcriber = transcriber
+        self._make_copilot = copilot
         self._transcriber: LiveTranscriber | None = None
         self.request = request
         self._log_dir = log_dir
@@ -242,6 +268,8 @@ class LiveSessions:
             session = LiveSession(
                 call_id, replay, self._transcriber, self.request, fresh=fresh, log_dir=self._log_dir
             )
+            if self._make_copilot is not None:
+                session.copilot = await self._make_copilot(session)
             self._by_call[call_id] = session
             session.start()
             return session

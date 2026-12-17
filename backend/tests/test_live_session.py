@@ -8,10 +8,14 @@ from app import main
 from app.calls.stt import TransientSTTError
 from app.config import settings
 from app.live import session as live_session
+from app.live.copilot import Copilot
+from app.live.flags import CallContext
 from app.live.replay import Replay
 from app.live.session import LiveSession, LiveSessions
 from app.live.stt import LiveTranscriber, LiveWord, StreamRequest, Update
-from tests.fakes import FakeTime
+from app.live.windows import Triggers
+from app.llm.client import LLMClient
+from tests.fakes import FakeProvider, FakeTime, result
 from tests.test_live_stt import FRAME, ScriptedStream
 
 REQUEST = StreamRequest(model="nova-3")
@@ -182,3 +186,27 @@ def test_call_audio_supports_seeking(client) -> None:
     part = client.get("/api/calls/1/audio", headers={"Range": "bytes=0-99"})
     assert (part.status_code, len(part.content)) == (206, 100)
     assert client.get("/api/calls/2/audio").status_code == 404
+
+
+@pytest.mark.anyio
+async def test_a_copilot_publishes_into_the_session(tmp_path) -> None:
+    reply = {"speakers": [{"turn": "T1", "role": "company", "name": "Jane", "affiliation": ""}],
+             "claims": [], "suggestions": []}  # fmt: skip
+    llm = LLMClient(FakeProvider(result(json.dumps(reply))), default_model="fake-model")
+    time = FakeTime()
+    s, _ = session(tmp_path, time)
+    s.copilot = Copilot(
+        llm,
+        CallContext(7, "ACME", "Acme", "Q3 2020 earnings call"),
+        publish=s.publish,
+        triggers=Triggers(min_new_words=1, min_gap=0.0),
+        clock=s.replay.elapsed,
+        spoken=s.spoken_at,
+    )
+    assert s.snapshot()["analysis"]
+    s.start()
+    await s.wait()
+    types = [e["type"] for e in s.history]
+    # The copilot's last window runs once the transcript ends, before the session does.
+    assert types == ["final", "utterance_end", "speakers", "window", "end"]
+    assert s.history[2]["turns"][0]["name"] == "Jane"

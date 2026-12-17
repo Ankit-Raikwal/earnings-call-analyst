@@ -264,6 +264,8 @@ export interface LiveSession {
   model: string;
   // Plays back a recorded stream on its original timing rather than streaming afresh.
   recorded: boolean;
+  // Whether the copilot follows the call (it needs the LLM and the database).
+  analysis: boolean;
   offset: number;
   duration: number;
   speed: number;
@@ -287,4 +289,67 @@ export interface LiveEnd {
   published: number;
 }
 
-export type LiveEvent = LiveSession | LiveTranscriptEvent | LiveEnd;
+// The copilot (backend/app/live/copilot.py): who's speaking, questions to ask, and
+// claims checked against the 10-K. Quotes point at words by their times in the recording.
+export interface LiveQuote {
+  turn: number;
+  text: string;
+  start: number;
+  end: number;
+  match: MatchKind;
+}
+
+export interface LiveSpeakers {
+  type: "speakers";
+  turns: {
+    turn: number;
+    start: number;
+    role: "company" | "analyst" | "operator";
+    name: string;
+    affiliation: string;
+  }[];
+}
+
+export interface LiveSuggestion {
+  type: "suggestion";
+  id: string;
+  question: string;
+  why: string;
+  quote: LiveQuote;
+}
+
+export interface LiveClaim {
+  type: "claim";
+  id: string;
+  kind: string;
+  claim: string;
+  speaker: string;
+  quote: LiveQuote;
+  outcome: "contradiction" | "consistent" | "unrelated" | "unchecked";
+  flag: {
+    reason: string;
+    quote: string;
+    title: string;
+    section: string | null;
+    document_id: number | null;
+    paragraph_id: string | null;
+  } | null;
+  error: string | null;
+}
+
+export interface LiveWindow {
+  type: "window";
+  number: number;
+  suggestions?: number;
+  claims?: number;
+  error?: string;
+}
+
+export type LiveEvent =
+  | LiveSession
+  | LiveTranscriptEvent
+  | LiveEnd
+  | LiveSpeakers
+  | LiveSuggestion
+  | LiveClaim
+  | LiveWindow;

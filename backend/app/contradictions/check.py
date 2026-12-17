@@ -290,7 +290,7 @@ async def check_call(
                 logger.warning("claim %d failed: %s", claim_id, e)
                 return None
         async with db_lock:
-            result.pairs = [await _with_paragraph(conn, p) for p in result.pairs]
+            result.pairs = [await with_paragraph(conn, p) for p in result.pairs]
             await save_checks(conn, claim_id, result)
             done += 1
         logger.info("checked %d/%d claims from call %d", done, len(claims), call_id)
@@ -304,7 +304,7 @@ async def check_call(
     return [r for r in results if r is not None]
 
 
-async def _with_paragraph(conn: asyncpg.Connection, pair: PairCheck) -> PairCheck:
+async def with_paragraph(conn: asyncpg.Connection, pair: PairCheck) -> PairCheck:
     """Point a located 10-K quote at the filing paragraph it's in."""
     hit = pair.hit
     if pair.source_text is None or hit.document_id is None:

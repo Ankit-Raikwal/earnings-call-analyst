@@ -1,24 +1,45 @@
 "use client";
 
-import { memo, useEffect, useReducer, useRef, useState } from "react";
+import Link from "next/link";
+import { memo, useCallback, useEffect, useReducer, useRef, useState } from "react";
 
-import { companyName, timestamp } from "@/app/lib/format";
-import type { CallDetail, LiveEvent, LiveSession, LiveStatus, LiveWord } from "@/app/lib/types";
+import { companyName, plural, timestamp } from "@/app/lib/format";
+import type {
+  CallDetail,
+  LiveClaim,
+  LiveEvent,
+  LiveSession,
+  LiveSpeakers,
+  LiveStatus,
+  LiveSuggestion,
+  LiveWord,
+} from "@/app/lib/types";
 import TopBar, { Crumb } from "@/app/top-bar";
 
 const PRIMARY =
   "inline-flex h-8 items-center rounded-md bg-ink px-3 font-medium text-sheet hover:bg-ink/85 disabled:cursor-progress disabled:opacity-60";
 const SECONDARY =
   "inline-flex h-8 items-center rounded-md border border-line-strong bg-sheet px-3 font-medium hover:bg-canvas";
+const LINK = "underline decoration-line-strong underline-offset-4 hover:decoration-ink";
 
 // How far the audio may wander from the session before it's moved back, in seconds.
 const MAX_DRIFT = 0.75;
 // Reconnections in a row before giving up on a session.
 const MAX_RETRIES = 5;
+// Times come rounded to the millisecond; allow for that when matching them.
+const EPSILON = 0.002;
+
+type Identity = Omit<LiveSpeakers["turns"][number], "turn" | "start">;
+
+// A question to ask, or a claim that contradicts the 10-K, beside the words it quotes;
+// numbered in the order they came in, across the call.
+type Note = (({ note: "ask" } & LiveSuggestion) | ({ note: "flag" } & LiveClaim)) & { n: number };
 
 interface Turn {
   speaker: number | null;
   words: LiveWord[];
+  identity?: Identity;
+  notes: Note[];
 }
 
 interface State {
@@ -26,7 +47,13 @@ interface State {
   turns: Turn[];
   // Words Deepgram may still revise, shown after the last settled ones.
   interim: LiveWord[];
+  notes: number;
+  asks: number;
+  checked: number;
+  flagged: number;
 }
+
+const EMPTY: State = { session: null, turns: [], interim: [], notes: 0, asks: 0, checked: 0, flagged: 0 };
 
 // Session time `elapsed` at `at` on this page's clock, so the position can tick between
 // events; stopped when the session ends.
@@ -36,14 +63,31 @@ interface Clock {
   running: boolean;
 }
 
-// Finals never overlap, so their words go on the end; a new speaker starts a new turn.
+// Finals never overlap, so their words go on the end; a new speaker starts a new turn,
+// as the backend's copilot cuts turns too.
 function append(turns: Turn[], words: LiveWord[]): Turn[] {
   const out = turns.slice();
   for (const w of words) {
     const last = out.at(-1);
     if (last && last.speaker === w.speaker) out[out.length - 1] = { ...last, words: [...last.words, w] };
-    else out.push({ speaker: w.speaker, words: [w] });
+    else out.push({ speaker: w.speaker, words: [w], notes: [] });
   }
+  return out;
+}
+
+// The turn holding the word that starts at `start`.
+function turnAt(turns: Turn[], start: number): number {
+  for (let i = turns.length - 1; i >= 0; i--) {
+    if (turns[i].words[0].start <= start + EPSILON) return i;
+  }
+  return -1;
+}
+
+function withTurn(turns: Turn[], start: number, change: (turn: Turn) => Turn): Turn[] {
+  const i = turnAt(turns, start);
+  if (i < 0) return turns;
+  const out = turns.slice();
+  out[i] = change(out[i]);
   return out;
 }
 
@@ -51,11 +95,32 @@ function reducer(state: State, event: LiveEvent): State {
   switch (event.type) {
     case "session":
       // Every connection opens with the session's state, then replays its history.
-      return { session: event, turns: [], interim: [] };
+      return { ...EMPTY, session: event };
     case "final":
       return { ...state, turns: append(state.turns, event.words), interim: [] };
     case "interim":
       return { ...state, interim: event.words };
+    case "speakers": {
+      let turns = state.turns;
+      for (const { start, role, name, affiliation } of event.turns) {
+        turns = withTurn(turns, start, (t) =>
+          Math.abs(t.words[0].start - start) < EPSILON ? { ...t, identity: { role, name, affiliation } } : t,
+        );
+      }
+      return { ...state, turns };
+    }
+    case "suggestion": {
+      const note: Note = { note: "ask", ...event, n: state.notes + 1 };
+      const turns = withTurn(state.turns, event.quote.start, (t) => ({ ...t, notes: [...t.notes, note] }));
+      return { ...state, turns, notes: note.n, asks: state.asks + 1 };
+    }
+    case "claim": {
+      const checked = state.checked + (event.outcome === "unchecked" ? 0 : 1);
+      if (event.outcome !== "contradiction") return { ...state, checked };
+      const note: Note = { note: "flag", ...event, n: state.notes + 1 };
+      const turns = withTurn(state.turns, event.quote.start, (t) => ({ ...t, notes: [...t.notes, note] }));
+      return { ...state, turns, notes: note.n, checked, flagged: state.flagged + 1 };
+    }
     case "end":
       if (!state.session) return state;
       return { ...state, interim: [], session: { ...state.session, status: event.status, error: event.error } };
@@ -68,10 +133,6 @@ function positionAt(session: LiveSession, clock: Clock | null, now: number): num
   if (!clock) return session.position;
   const elapsed = clock.running ? clock.elapsed + (now - clock.at) / 1000 : clock.elapsed;
   return session.offset + Math.min(Math.max(elapsed, 0) * session.speed, session.duration);
-}
-
-function speakerName(speaker: number | null): string {
-  return speaker === null ? "Speaker" : `Speaker ${speaker + 1}`;
 }
 
 function text(words: LiveWord[]): string {
@@ -97,18 +158,153 @@ async function failure(response: Response): Promise<string> {
   return `The backend returned ${response.status}.`;
 }
 
-const TurnView = memo(function TurnView({ turn, pending }: { turn: Turn; pending?: LiveWord[] }) {
-  const first = turn.words[0] ?? pending?.[0];
+function filingHref(flag: NonNullable<LiveClaim["flag"]>): string | null {
+  if (flag.document_id === null || !flag.section) return null;
+  const p = flag.paragraph_id ? `&p=${encodeURIComponent(flag.paragraph_id)}` : "";
+  return `/documents/${flag.document_id}?item=${flag.section}${p}`;
+}
+
+interface Selection {
+  active: string | null;
+  peek: string | null;
+  onSelect: (id: string) => void;
+  onPeek: (id: string | null) => void;
+}
+
+// The turn's words, with each note's quote marked: underlined at rest, washed while its
+// note is hovered, highlighted when selected.
+function Words({ words, notes, selection }: { words: LiveWord[]; notes: Note[]; selection: Selection }) {
+  const runs: { id: string | null; words: LiveWord[] }[] = [];
+  for (const w of words) {
+    const note = notes.find((n) => w.start >= n.quote.start - EPSILON && w.end <= n.quote.end + EPSILON);
+    const id = note?.id ?? null;
+    const last = runs.at(-1);
+    if (last && last.id === id) last.words.push(w);
+    else runs.push({ id, words: [w] });
+  }
+  return runs.map((run, i) => {
+    const space = i > 0 ? " " : "";
+    if (!run.id) return space + text(run.words);
+    const id = run.id;
+    return (
+      <span key={`${id}-${i}`}>
+        {space}
+        <mark
+          className="quote"
+          data-peek={selection.peek === id || undefined}
+          data-active={selection.active === id || undefined}
+          onClick={() => selection.onSelect(id)}
+          onMouseEnter={() => selection.onPeek(id)}
+          onMouseLeave={() => selection.onPeek(null)}
+        >
+          {text(run.words)}
+        </mark>
+      </span>
+    );
+  });
+}
+
+function Badge({ n, selected }: { n: number; selected: boolean }) {
   return (
-    <section className="grid gap-x-6 gap-y-1 sm:grid-cols-[9rem_minmax(0,36rem)]">
+    <span
+      className={`inline-flex size-5 shrink-0 items-center justify-center rounded-full border font-mono text-2xs tabular-nums ${
+        selected ? "border-mark-line bg-mark text-ink" : "border-line-strong bg-sheet text-ink-2"
+      }`}
+    >
+      {n}
+    </span>
+  );
+}
+
+function NoteView({ note, selection }: { note: Note; selection: Selection }) {
+  const selected = selection.active === note.id;
+  const href = note.note === "flag" && note.flag ? filingHref(note.flag) : null;
+  return (
+    <div
+      onMouseEnter={() => selection.onPeek(note.id)}
+      onMouseLeave={() => selection.onPeek(null)}
+      className={`rounded-md px-2 py-1.5 ${selected ? "bg-mark-soft" : ""}`}
+    >
+      <button
+        type="button"
+        onClick={() => selection.onSelect(note.id)}
+        onFocus={() => selection.onPeek(note.id)}
+        onBlur={() => selection.onPeek(null)}
+        aria-pressed={selected}
+        className="block w-full text-left"
+      >
+        <span className="flex items-center gap-2 text-xs text-ink-2">
+          <Badge n={note.n} selected={selected} />
+          {note.note === "ask" ? "Ask" : <span className="text-warn">Contradicts the 10-K</span>}
+        </span>
+        <span className="mt-1 block text-[0.8125rem] leading-[1.375] text-ink">
+          {note.note === "ask" ? note.question : note.claim}
+        </span>
+      </button>
+      {note.note === "ask" && note.why && <p className="mt-0.5 text-xs text-ink-3">{note.why}</p>}
+      {note.note === "flag" && note.flag && (
+        <div className="mt-1.5">
+          <p className="text-xs text-ink-2">
+            In the 10-K ·{" "}
+            {href ? (
+              <Link href={href} className={LINK}>
+                {note.flag.title}
+              </Link>
+            ) : (
+              note.flag.title
+            )}
+          </p>
+          <blockquote className="mt-0.5 font-serif text-[0.8125rem] leading-[1.6]">“{note.flag.quote}”</blockquote>
+          <p className="mt-1 text-xs text-ink-3">{note.flag.reason}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function speakerName(turn: Turn): string {
+  const who = turn.identity;
+  if (who?.name) return who.name;
+  if (who?.role === "operator") return "Operator";
+  return turn.speaker === null ? "Speaker" : `Speaker ${turn.speaker + 1}`;
+}
+
+const TurnView = memo(function TurnView({
+  turn,
+  pending,
+  continues,
+  active,
+  peek,
+  onSelect,
+  onPeek,
+}: {
+  turn: Turn;
+  pending?: LiveWord[];
+  // The same identified person as the turn before: don't name them again.
+  continues?: boolean;
+} & Selection) {
+  const selection = { active, peek, onSelect, onPeek };
+  const first = turn.words[0] ?? pending?.[0];
+  const who = turn.identity;
+  const detail = who ? [who.affiliation, who.role === "analyst" ? "analyst" : null].filter(Boolean).join(", ") : "";
+  return (
+    <section className="grid gap-x-6 gap-y-1 sm:grid-cols-[9rem_minmax(0,36rem)] xl:grid-cols-[9rem_minmax(0,36rem)_minmax(13rem,16rem)]">
       <header className="flex items-baseline gap-2 sm:flex-col sm:gap-0.5">
-        <span className="font-medium">{speakerName(turn.speaker)}</span>
+        {!continues && <span className="font-medium">{speakerName(turn)}</span>}
+        {!continues && detail && <span className="text-xs text-ink-2">{detail}</span>}
         {first && <span className="font-mono text-2xs text-ink-3 tabular-nums">{timestamp(first.start)}</span>}
       </header>
       <p className="font-serif text-base leading-[1.75]">
-        {text(turn.words)}
+        <Words words={turn.words} notes={turn.notes} selection={selection} />
         {pending && pending.length > 0 && <span className="text-ink-3"> {text(pending)}</span>}
       </p>
+      {turn.notes.length > 0 && (
+        <aside className="space-y-2 sm:col-start-2 xl:col-start-3 xl:row-start-1">
+          {turn.notes.map((note) => (
+            <NoteView key={note.id} note={note} selection={selection} />
+          ))}
+        </aside>
+      )}
     </section>
   );
 });
@@ -121,16 +317,17 @@ const STATUS: Record<LiveStatus, { label: string; dot: string }> = {
 };
 
 function Strip({
-  session,
+  state,
   clock,
   sound,
   onSound,
 }: {
-  session: LiveSession;
+  state: State & { session: LiveSession };
   clock: Clock | null;
   sound: boolean;
   onSound: () => void;
 }) {
+  const { session } = state;
   const now = useNow(session.status === "live");
   const position = positionAt(session, clock, now);
   const end = session.offset + session.duration;
@@ -150,6 +347,14 @@ function Strip({
           <span className="font-mono text-xs text-ink">{session.model}</span>
           {session.recorded ? ", a recorded stream played on its original timing" : ", streaming now"}
         </span>
+        {session.analysis ? (
+          <span className="tabular-nums">
+            {plural(state.asks, "question")} · {plural(state.checked, "claim")} checked against the 10-K
+            {state.flagged > 0 && <span className="text-warn">, {state.flagged} contradict it</span>}
+          </span>
+        ) : (
+          <span>Transcript only</span>
+        )}
         {session.status === "failed" && session.error && <span className="text-bad">{session.error}</span>}
         {session.status === "live" && (
           <button
@@ -170,7 +375,7 @@ function Strip({
 }
 
 export default function LiveCall({ call }: { call: CallDetail }) {
-  const [state, dispatch] = useReducer(reducer, { session: null, turns: [], interim: [] });
+  const [state, dispatch] = useReducer(reducer, EMPTY);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [clock, setClock] = useState<Clock | null>(null);
@@ -178,6 +383,8 @@ export default function LiveCall({ call }: { call: CallDetail }) {
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [following, setFollowing] = useState(true);
+  const [active, setActive] = useState<string | null>(null);
+  const [peek, setPeek] = useState<string | null>(null);
   const audio = useRef<HTMLAudioElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const name = companyName(call.company);
@@ -309,6 +516,11 @@ export default function LiveCall({ call }: { call: CallDetail }) {
     );
   }
 
+  const onSelect = useCallback((id: string) => setActive((current) => (current === id ? null : id)), []);
+  // Only the turn holding the selected or hovered note hears about it, so the others
+  // don't re-render.
+  const mine = (turn: Turn, id: string | null) => (id && turn.notes.some((n) => n.id === id) ? id : null);
+
   // Interim words carry on the last turn when they're the same speaker's.
   const last = turns.at(-1);
   const pendingOwnTurn = interim.length > 0 && (!last || last.speaker !== interim[0].speaker);
@@ -335,7 +547,7 @@ export default function LiveCall({ call }: { call: CallDetail }) {
         <Crumb>Live</Crumb>
       </TopBar>
 
-      {session && <Strip session={session} clock={clock} sound={sound} onSound={toggleSound} />}
+      {session && <Strip state={{ ...state, session }} clock={clock} sound={sound} onSound={toggleSound} />}
 
       <div className="mx-auto max-w-[84rem] px-4 py-6 sm:px-8">
         <article className="rounded-lg border border-line bg-sheet px-4 pt-9 pb-16 sm:px-8">
@@ -344,14 +556,16 @@ export default function LiveCall({ call }: { call: CallDetail }) {
           </h1>
           {session ? (
             <p className="mt-2 max-w-[70ch] leading-relaxed text-ink-2">
-              Speakers are numbered by Deepgram as it hears them, and one number can cover more than one
-              person. Grey words are its first guess and may still change.
+              {session.analysis
+                ? "Speakers are named once they're introduced; until then they're numbered by Deepgram, and one number can cover more than one person. Questions worth asking, and claims that contradict the 10-K, appear beside the words they quote. Grey words may still change."
+                : "Speakers are numbered by Deepgram as it hears them, and one number can cover more than one person. Grey words are its first guess and may still change."}
             </p>
           ) : (
             <>
               <p className="mt-2 max-w-[62ch] leading-[1.625] text-ink-2">
                 Plays the call as if it were happening now: its audio streams to Deepgram in real time, and the
-                transcript appears as Deepgram hears it, about a second behind the voice.
+                transcript appears as Deepgram hears it, about a second behind the voice. Along the way, a model
+                suggests follow-up questions and checks what executives say against the 10-K.
               </p>
               <button type="button" onClick={start} disabled={starting} className={`mt-5 ${PRIMARY}`}>
                 {starting ? "Starting…" : "Start the call"}
@@ -370,9 +584,23 @@ export default function LiveCall({ call }: { call: CallDetail }) {
                 key={turn.words[0].start}
                 turn={turn}
                 pending={i === turns.length - 1 && !pendingOwnTurn ? interim : undefined}
+                continues={!!turn.identity?.name && i > 0 && turns[i - 1].identity?.name === turn.identity.name}
+                active={mine(turn, active)}
+                peek={mine(turn, peek)}
+                onSelect={onSelect}
+                onPeek={setPeek}
               />
             ))}
-            {pendingOwnTurn && <TurnView turn={{ speaker: interim[0].speaker, words: [] }} pending={interim} />}
+            {pendingOwnTurn && (
+              <TurnView
+                turn={{ speaker: interim[0].speaker, words: [], notes: [] }}
+                pending={interim}
+                active={null}
+                peek={null}
+                onSelect={onSelect}
+                onPeek={setPeek}
+              />
+            )}
           </div>
           <div ref={bottom} className="h-px" />
         </article>
