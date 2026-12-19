@@ -52,6 +52,18 @@ class TenK:
 
 
 def parse_10k(raw: bytes) -> TenK:
+    return TenK(_split_sections(_blocks(raw)))
+
+
+def text_blocks(raw: bytes) -> list[tuple[Literal["text", "table"], str]]:
+    """Every block of the filing as (kind, text), without splitting it into Items.
+
+    For uses that need all the words (cover page, business section, signatures) even
+    when the Item headings can't be found, as in some older filings."""
+    return [(b.kind, b.text) for b in _blocks(raw)]
+
+
+def _blocks(raw: bytes) -> list["_Block"]:
     doc = html.document_fromstring(raw, parser=html.HTMLParser(encoding="utf-8"))
     _drop_hidden(doc)
     positioned = doc.xpath(_TOP_POSITIONED)
@@ -60,8 +72,7 @@ def parse_10k(raw: bytes) -> TenK:
         blocks = _layout_blocks(positioned)
     else:
         blocks = _flow_blocks(doc.body)
-    blocks = _merge_split_paragraphs([b for b in blocks if not _is_furniture(b)])
-    return TenK(_split_sections(blocks))
+    return _merge_split_paragraphs([b for b in blocks if not _is_furniture(b)])
 
 
 @dataclass

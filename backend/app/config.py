@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     live_stt_provider: str = "deepgram"
     live_stt_model: str = "nova-3"
     live_stt_cache_dir: str = ".cache/live_stt"
+    # Send each company's terms from its last 10-K (app/live/keyterms/<TICKER>.json).
+    live_stt_keyterms: bool = True
     # One JSON-lines log per live session: every event with the time it was published.
     live_log_dir: str = ".cache/live_sessions"
     deepgram_api_key: str = ""

@@ -251,3 +251,42 @@ async def test_live_transcriber_raises_provider_errors(tmp_path) -> None:
             got.append(u)
     assert len(got) == 1
     assert not list(tmp_path.rglob("*.json"))
+
+
+def test_keyterms_go_out_as_one_parameter_each() -> None:
+    from urllib.parse import urlencode
+
+    provider = DeepgramStreaming("key")
+    request = StreamRequest(model="nova-3", keyterms=("SiTime", "Rajesh Vashist"))
+    query = urlencode(provider.params(request))
+    assert "keyterm=SiTime&keyterm=Rajesh+Vashist" in query
+    assert "keyterm" not in urlencode(provider.params(REQUEST))
+
+
+def test_runs_recorded_before_keyterms_keep_their_cache_keys() -> None:
+    import hashlib
+    from dataclasses import asdict
+
+    from app.live.stt import CACHE_VERSION, _cache_key
+
+    source = {"file": "x"}
+    # The payload as it was hashed before the field existed.
+    before = {k: v for k, v in asdict(REQUEST).items() if k != "keyterms"}
+    old = {"v": CACHE_VERSION, "provider": "deepgram", **before, "source": source}
+    old_key = hashlib.sha256(json.dumps(old, sort_keys=True).encode()).hexdigest()
+    assert _cache_key("deepgram", REQUEST, source) == old_key
+    with_terms = StreamRequest(model="nova-3", keyterms=("SiTime",))
+    assert _cache_key("deepgram", with_terms, source) != old_key
+
+
+async def test_recordings_say_which_day_they_were_streamed(tmp_path) -> None:
+    import datetime
+
+    transcriber = LiveTranscriber(ScriptedStream(), cache_dir=tmp_path)
+    time = FakeTime()
+    replay = Replay(FRAME * 5, clock=time.clock, sleep=time.sleep)
+    assert transcriber.recorded_on(replay, REQUEST) is None
+    async with aclosing(transcriber.stream(replay, REQUEST)) as updates:
+        async for _ in updates:
+            pass
+    assert transcriber.recorded_on(replay, REQUEST) == datetime.date.today().isoformat()

@@ -4,6 +4,7 @@ run the live copilot over a recorded stream.
 uv run python -m app.live listen COP --minutes 2              # 1x, first two minutes
 uv run python -m app.live listen SITM --start 30 --minutes 5 --no-cache   # fresh run
 uv run python -m app.live analyze SITM --minutes 10           # suggestions and flags
+uv run python -m app.live keyterms SITM HSY COP --write       # terms from each 10-K
 """
 
 import argparse
@@ -19,8 +20,14 @@ from typing import Any
 
 from app.calls import earnings21
 from app.config import settings
+from app.live import keyterms
 from app.live.replay import Replay
 from app.live.stt import StreamRequest, Update, get_live_transcriber
+
+
+def _request(model: str, ticker: str, use_keyterms: bool) -> StreamRequest:
+    terms = keyterms.load(ticker) if use_keyterms and settings.live_stt_keyterms else ()
+    return StreamRequest(model=model, keyterms=terms)
 
 
 def _clock(seconds: float) -> str:
@@ -48,11 +55,12 @@ async def _listen(args: argparse.Namespace) -> None:
         duration=args.minutes * 60 if args.minutes else None,
     )
     transcriber = get_live_transcriber()
-    request = StreamRequest(model=args.model)
+    request = _request(args.model, args.ticker, not args.no_keyterms)
     finals: list[Update] = []
     print(
         f"{args.ticker} ({file_id}): {replay.duration / 60:.1f} min from "
-        f"{_clock(replay.offset)} at {args.speed:g}x, {transcriber.provider.name} {args.model}"
+        f"{_clock(replay.offset)} at {args.speed:g}x, {transcriber.provider.name} {args.model}, "
+        f"{len(request.keyterms)} keyterms"
     )
     stream = transcriber.stream(replay, request, use_cache=not args.no_cache)
     async with aclosing(stream) as updates:
@@ -86,7 +94,7 @@ async def _analyze(args: argparse.Namespace) -> None:
     file_id = earnings21.CALLS[args.ticker]
     replay = Replay(earnings21.audio_path(file_id).read_bytes())
     transcriber = get_live_transcriber()
-    request = StreamRequest(model=settings.live_stt_model)
+    request = _request(settings.live_stt_model, args.ticker, not args.no_keyterms)
     if not transcriber.has_recording(replay, request):
         raise SystemExit(f"no recorded stream of {args.ticker}: run `python -m app.live listen`")
     async with aclosing(transcriber.stream(replay, request)) as stream:
@@ -135,6 +143,22 @@ async def _analyze(args: argparse.Namespace) -> None:
     print(f"events saved to {out}")
 
 
+def _keyterms(args: argparse.Namespace) -> None:
+    for ticker in args.tickers:
+        picked, ranked = keyterms.pick(ticker, args.year)
+        used = sum(keyterms.tokens(t) for t in picked.terms)
+        print(
+            f"{ticker}: {len(picked.terms)} terms (~{used} tokens) from the FY{picked.fiscal_year} "
+            f"10-K filed {picked.filed}; officers {', '.join(picked.officers) or 'none found'}"
+        )
+        print("  " + ", ".join(picked.terms))
+        shown = {t.lower() for t in picked.terms}
+        if rest := [c.term for c in ranked if c.term.lower() not in shown][:15]:
+            print("  next in line: " + ", ".join(rest))
+        if args.write:
+            print(f"  -> {keyterms.save(picked)}")
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     logging.basicConfig(
@@ -155,8 +179,24 @@ def main() -> None:
     analyze.add_argument("--minutes", type=float, help="only the first minutes of the call")
     analyze.add_argument("--model", default=settings.live_model)
     analyze.add_argument("--no-check", action="store_true", help="skip the 10-K check")
+    for command in (listen, analyze):
+        command.add_argument(
+            "--no-keyterms", action="store_true", help="don't send the company's 10-K terms"
+        )
+    terms = commands.add_parser("keyterms", help="pick each company's terms from its 10-K")
+    terms.add_argument("tickers", nargs="+", type=str.upper, choices=earnings21.CALLS)
+    terms.add_argument(
+        "--year",
+        type=int,
+        default=earnings21.FISCAL_YEAR - 1,
+        help="the 10-K's fiscal year (default: the one filed before the calls)",
+    )
+    terms.add_argument("--write", action="store_true", help=f"store in {keyterms.STORE}")
     args = parser.parse_args()
-    asyncio.run(_listen(args) if args.command == "listen" else _analyze(args))
+    if args.command == "keyterms":
+        _keyterms(args)
+    else:
+        asyncio.run(_listen(args) if args.command == "listen" else _analyze(args))
 
 
 if __name__ == "__main__":

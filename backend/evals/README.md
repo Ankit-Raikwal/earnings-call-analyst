@@ -105,9 +105,30 @@ uv run python -m evals.wer --model whisper-large-v3 --model whisper-large-v3-tur
 ```
 
 `live_stt.py` streams the same calls into Deepgram at 1x, start to end, and scores the
-joined final results with the same WER and entity metrics. It runs two configurations:
-numbers and dates written out (what live mode uses) and spoken. The gap between them is
-how much of the WER is formatting.
+joined final results with the same WER and entity metrics. It runs three configurations:
+numbers and dates written out (what live mode uses), spoken, and written out with each
+company's keyterms sent (`app/live/keyterms.py`). The first two differ only in
+formatting, so their gap is how much of the WER is formatting.
+
+- **Company terms right**: the words of the company's keyterm list, each time the
+  reference has one, and the share transcribed as that word. Possessives and plurals
+  count as the word ("SiTimes", which is how the reference writes "SiTime's"). The same
+  list is scored on every configuration, so the runs without keyterms are the baseline.
+- **Terms not said**: a term word in the transcript that doesn't line up with the same
+  word in the reference: the recognizer heard a term the speaker didn't say. Biasing a
+  recognizer toward a list risks exactly this, so it's counted on every configuration.
+  The reference has its own mistakes here: it writes "fabulous" each of the three times
+  SiTime's executives say "fabless", so a right "fabless" counts as a term not said
+  (and as a WER error).
+- **Name words wrong** is the check that doesn't depend on the list: the dataset's own
+  tags for people, companies and products.
+
+Deepgram changed its model between the October runs and the December keyterm run, so the
+full-call rows aren't a fair comparison of settings: each row is labeled with the day it
+was recorded. The second table compares runs from the same day on the first 15 minutes of
+each call (`live_stt_same_day.json`). The run without keyterms streamed only those minutes;
+the keyterm row is the full-call run cut at 15 minutes. The reference has no word times,
+so it's cut at the last word that lines up with a keyterm-run word ending by then.
 
 - **Speakers right**: live mode has no reference diarization, so Deepgram's speaker
   labels are scored. Each label is matched to the reference speaker it shares the most

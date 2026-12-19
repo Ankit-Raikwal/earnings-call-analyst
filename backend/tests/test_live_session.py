@@ -210,3 +210,20 @@ async def test_a_copilot_publishes_into_the_session(tmp_path) -> None:
     # The copilot's last window runs once the transcript ends, before the session does.
     assert types == ["final", "utterance_end", "speakers", "window", "end"]
     assert s.history[2]["turns"][0]["name"] == "Jane"
+
+
+@pytest.mark.anyio
+async def test_sessions_send_each_calls_keyterms(tmp_path) -> None:
+    audio = tmp_path / "4385072.mp3"
+    audio.write_bytes(FRAME * 20)
+    live = LiveSessions(
+        lambda: LiveTranscriber(ScriptedStream()),
+        request=REQUEST,
+        keyterms=lambda path: ("SiTime", "quartz") if path == audio else (),
+    )
+    session = await live.start(1, audio)
+    try:
+        assert session.request.keyterms == ("SiTime", "quartz")
+        assert session.request.model == REQUEST.model
+    finally:
+        await live.aclose()

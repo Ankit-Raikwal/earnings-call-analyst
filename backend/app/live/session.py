@@ -30,6 +30,7 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable
 from contextlib import aclosing, suppress
+from dataclasses import replace
 from pathlib import Path
 from typing import IO, Any, Literal
 
@@ -148,6 +149,8 @@ class LiveSession:
             "error": self.error,
             "provider": self.provider,
             "model": self.request.model,
+            # How many company terms the recognizer was told to expect.
+            "keyterms": len(self.request.keyterms),
             "recorded": self.recorded,
             "analysis": self.copilot is not None,
             "offset": round(self.replay.offset, 3),
@@ -239,10 +242,13 @@ class LiveSessions:
         request: StreamRequest,
         log_dir: Path | None = None,
         copilot: Callable[[LiveSession], Awaitable[Copilot | None]] | None = None,
+        keyterms: Callable[[Path], tuple[str, ...]] | None = None,
     ) -> None:
-        """`copilot` makes the copilot for a new session, or None to transcribe only."""
+        """`copilot` makes the copilot for a new session, or None to transcribe only;
+        `keyterms` gives the terms to favour for a call's audio (app.live.keyterms)."""
         self._make_transcriber = transcriber
         self._make_copilot = copilot
+        self._keyterms = keyterms
         self._transcriber: LiveTranscriber | None = None
         self.request = request
         self._log_dir = log_dir
@@ -265,8 +271,11 @@ class LiveSessions:
                 self._transcriber = self._make_transcriber()
             # Cutting an hour of MP3 into chunks takes a moment; keep it off the event loop.
             replay = await asyncio.to_thread(lambda: Replay(audio.read_bytes()))
+            request = self.request
+            if self._keyterms is not None:
+                request = replace(request, keyterms=self._keyterms(audio))
             session = LiveSession(
-                call_id, replay, self._transcriber, self.request, fresh=fresh, log_dir=self._log_dir
+                call_id, replay, self._transcriber, request, fresh=fresh, log_dir=self._log_dir
             )
             if self._make_copilot is not None:
                 session.copilot = await self._make_copilot(session)

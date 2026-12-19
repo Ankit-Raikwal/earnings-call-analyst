@@ -64,6 +64,20 @@ uv run python -m app.live listen COP --minutes 2              # 1x, first two mi
 uv run python -m app.live listen SITM --start 30 --minutes 5 --no-cache   # fresh run
 ```
 
+Live mode also sends Deepgram each company's own terms as keyterms: officers' names and
+the words its 10-K uses often but everyday English and other companies' 10-Ks rarely do.
+They come from the 10-K filed before the call (FY2019, filed February-March 2020), and
+the other companies' FY2019 10-Ks serve as the background that filters out filing
+boilerplate. The lists are stored in `backend/app/live/keyterms/`; to rebuild them:
+
+```bash
+cd backend
+uv run python -m app.filings fetch SITM HSY COP --year 2019
+uv run python -m app.filings fetch AAPL MSFT JNJ PG KO JPM WMT HD UNH BA CAT DIS MCD NKE UPS NEE AMT LIN VZ MMM \
+  --year 2019 --dest ../data/raw/10k/background
+uv run python -m app.live keyterms SITM HSY COP --write
+```
+
 Groq's free tier allows 7,200 audio seconds an hour per model, so the three calls (157
 minutes) can wait on the hourly limit; the transcriber honours the retry-after and caches
 every response. Voyage without a payment method allows 3 requests and 10K tokens a

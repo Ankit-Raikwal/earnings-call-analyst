@@ -345,6 +345,7 @@ function Strip({
         <span>
           {session.provider === "deepgram" ? "Deepgram" : session.provider}{" "}
           <span className="font-mono text-xs text-ink">{session.model}</span>
+          {session.keyterms ? ` with ${session.keyterms} company terms from its 10-K` : ""}
           {session.recorded ? ", a recorded stream played on its original timing" : ", streaming now"}
         </span>
         {session.analysis ? (

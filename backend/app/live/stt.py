@@ -12,6 +12,7 @@ and the WER eval cost no STT credit. Latency runs turn the cache off.
 """
 
 import asyncio
+import datetime
 import hashlib
 import json
 import logging
@@ -93,6 +94,9 @@ class StreamRequest:
     endpointing_ms: int = 300
     # Silence that counts as the end of an utterance (the speaker paused or finished).
     utterance_end_ms: int = 1000
+    # Words and phrases to favour while decoding: names and terms the model rarely hears
+    # (app.live.keyterms). Providers without the feature ignore them.
+    keyterms: tuple[str, ...] = ()
 
 
 class AudioSource(Protocol):
@@ -140,18 +144,20 @@ class DeepgramStreaming:
         self._headers = {"Authorization": f"Token {api_key}"}
         self._connect = connect
 
-    def params(self, request: StreamRequest) -> dict[str, str]:
-        params = {
-            "model": request.model,
-            "language": request.language,
-            "punctuate": "true",
-            "smart_format": str(request.smart_format).lower(),
-            "interim_results": "true",
-            "endpointing": str(request.endpointing_ms),
-            "utterance_end_ms": str(request.utterance_end_ms),
-        }
+    def params(self, request: StreamRequest) -> list[tuple[str, str]]:
+        params = [
+            ("model", request.model),
+            ("language", request.language),
+            ("punctuate", "true"),
+            ("smart_format", str(request.smart_format).lower()),
+            ("interim_results", "true"),
+            ("endpointing", str(request.endpointing_ms)),
+            ("utterance_end_ms", str(request.utterance_end_ms)),
+        ]
         if request.diarize:
-            params["diarize_model"] = "latest"
+            params.append(("diarize_model", "latest"))
+        # One parameter per term; a phrase keeps its spaces (sent as "+").
+        params.extend(("keyterm", term) for term in request.keyterms)
         return params
 
     async def stream(
@@ -295,6 +301,22 @@ class LiveTranscriber:
         key = _cache_key(self.provider.name, request, source.describe())
         return self._cache_dir is not None and self._path(key).exists()
 
+    def recorded_on(self, source: AudioSource, request: StreamRequest) -> str | None:
+        """The day the recorded run was streamed (YYYY-MM-DD), or None if there is none.
+        Providers update their models, so runs from different days aren't a fair
+        comparison of settings."""
+        if not self.has_recording(source, request):
+            return None
+        path = self._path(_cache_key(self.provider.name, request, source.describe()))
+        try:
+            stamp = json.loads(path.read_text(encoding="utf-8")).get("recorded_at")
+        except (OSError, ValueError):
+            stamp = None
+        # Runs recorded before the field existed: when the file was written.
+        if stamp is None:
+            stamp = datetime.datetime.fromtimestamp(path.stat().st_mtime).isoformat()
+        return stamp[:10]
+
     def _cache_get(self, key: str) -> list[Update] | None:
         if self._cache_dir is None:
             return None
@@ -317,6 +339,7 @@ class LiveTranscriber:
         tmp = path.with_suffix(".tmp")
         record = {
             "provider": self.provider.name,
+            "recorded_at": datetime.datetime.now().isoformat(timespec="seconds"),
             "request": asdict(request),
             "source": source,
             "updates": [asdict(u) for u in updates],
@@ -330,7 +353,11 @@ class LiveTranscriber:
 
 
 def _cache_key(provider: str, request: StreamRequest, source: dict[str, Any]) -> str:
-    payload = {"v": CACHE_VERSION, "provider": provider, **asdict(request), "source": source}
+    options = asdict(request)
+    # Left out when empty, so runs recorded before keyterms existed keep their keys.
+    if not options["keyterms"]:
+        del options["keyterms"]
+    payload = {"v": CACHE_VERSION, "provider": provider, **options, "source": source}
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 

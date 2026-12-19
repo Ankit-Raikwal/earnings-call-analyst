@@ -262,6 +262,8 @@ export interface LiveSession {
   error: string | null;
   provider: string;
   model: string;
+  // Company terms from the 10-K the recognizer was told to expect (0 when none were sent).
+  keyterms: number;
   // Plays back a recorded stream on its original timing rather than streaming afresh.
   recorded: boolean;
   // Whether the copilot follows the call (it needs the LLM and the database).

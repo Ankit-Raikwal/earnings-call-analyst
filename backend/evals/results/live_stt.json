@@ -6,9 +6,13 @@
       "model": "nova-3",
       "smart_format": true,
       "diarize": true,
-      "endpointing_ms": 300
+      "endpointing_ms": 300,
+      "keyterms": false
     },
     "replay_speed": 1.0,
+    "recorded_on": [
+      "2026-10-22"
+    ],
     "calls": 3,
     "audio_minutes": 156.7,
     "wer": 0.1182,
@@ -23,6 +27,10 @@
       "names": 509
     },
     "speaker_accuracy": 0.7623,
+    "term_words_said": 197,
+    "term_words_right": 155,
+    "term_words_not_said": 14,
+    "term_accuracy": 0.7868,
     "by_call": {
       "SITM": {
         "earnings21_id": "4385072",
@@ -39,7 +47,99 @@
         },
         "speaker_accuracy": 0.8561,
         "speakers_found": 8,
-        "speakers_in_reference": 10
+        "speakers_in_reference": 10,
+        "keyterms_sent": 0,
+        "term_words_said": 92,
+        "term_words_right": 68,
+        "term_words_not_said": 8,
+        "term_accuracy": 0.7391,
+        "by_word": {
+          "analog": [
+            3,
+            3,
+            0
+          ],
+          "arthur": [
+            1,
+            1,
+            0
+          ],
+          "asps": [
+            1,
+            1,
+            0
+          ],
+          "chadwick": [
+            2,
+            2,
+            0
+          ],
+          "fabless": [
+            0,
+            0,
+            2
+          ],
+          "iot": [
+            8,
+            8,
+            0
+          ],
+          "mems": [
+            5,
+            4,
+            4
+          ],
+          "oems": [
+            1,
+            1,
+            0
+          ],
+          "oscillators": [
+            6,
+            6,
+            0
+          ],
+          "programmability": [
+            1,
+            1,
+            0
+          ],
+          "quartz": [
+            11,
+            7,
+            0
+          ],
+          "rajesh": [
+            6,
+            6,
+            2
+          ],
+          "resonators": [
+            19,
+            18,
+            0
+          ],
+          "semiconductor": [
+            3,
+            3,
+            0
+          ],
+          "sitime": [
+            21,
+            4,
+            0
+          ],
+          "vashist": [
+            1,
+            0,
+            0
+          ],
+          "wafers": [
+            3,
+            3,
+            0
+          ]
+        }
       },
       "HSY": {
         "earnings21_id": "4385939",
@@ -56,7 +156,84 @@
         },
         "speaker_accuracy": 0.5875,
         "speakers_found": 6,
-        "speakers_in_reference": 19
+        "speakers_in_reference": 19,
+        "keyterms_sent": 0,
+        "term_words_said": 43,
+        "term_words_right": 30,
+        "term_words_not_said": 1,
+        "term_accuracy": 0.6977,
+        "by_word": {
+          "booty": [
+            2,
+            2,
+            0
+          ],
+          "buck": [
+            2,
+            1,
+            0
+          ],
+          "cocoa": [
+            2,
+            2,
+            0
+          ],
+          "confection": [
+            1,
+            1,
+            0
+          ],
+          "confectionery": [
+            0,
+            0,
+            1
+          ],
+          "hershey": [
+            9,
+            8,
+            0
+          ],
+          "michele": [
+            8,
+            0,
+            0
+          ],
+          "peanuts": [
+            1,
+            1,
+            0
+          ],
+          "pirate": [
+            2,
+            2,
+            0
+          ],
+          "reese": [
+            5,
+            4,
+            0
+          ],
+          "snack": [
+            8,
+            7,
+            0
+          ],
+          "snacking": [
+            1,
+            1,
+            0
+          ],
+          "takeaway": [
+            1,
+            1,
+            0
+          ],
+          "voskuil": [
+            1,
+            0,
+            0
+          ]
+        }
       },
       "COP": {
         "earnings21_id": "4382825",
@@ -73,7 +250,89 @@
         },
         "speaker_accuracy": 0.8565,
         "speakers_found": 15,
-        "speakers_in_reference": 18
+        "speakers_in_reference": 18,
+        "keyterms_sent": 0,
+        "term_words_said": 62,
+        "term_words_right": 57,
+        "term_words_not_said": 5,
+        "term_accuracy": 0.9194,
+        "by_word": {
+          "acreage": [
+            3,
+            3,
+            0
+          ],
+          "appraisal": [
+            1,
+            1,
+            0
+          ],
+          "bakken": [
+            1,
+            1,
+            0
+          ],
+          "barrels": [
+            11,
+            11,
+            3
+          ],
+          "conocophillips": [
+            12,
+            10,
+            0
+          ],
+          "drilling": [
+            1,
+            1,
+            1
+          ],
+          "ghg": [
+            3,
+            1,
+            0
+          ],
+          "lance": [
+            1,
+            1,
+            0
+          ],
+          "lng": [
+            1,
+            1,
+            0
+          ],
+          "offshore": [
+            0,
+            0,
+            1
+          ],
+          "permian": [
+            8,
+            8,
+            0
+          ],
+          "reservoir": [
+            1,
+            1,
+            0
+          ],
+          "ryan": [
+            13,
+            12,
+            0
+          ],
+          "slope": [
+            1,
+            1,
+            0
+          ],
+          "unconventional": [
+            5,
+            5,
+            0
+          ]
+        }
       }
     }
   },
@@ -84,9 +343,13 @@
       "model": "nova-3",
       "smart_format": false,
       "diarize": true,
-      "endpointing_ms": 300
+      "endpointing_ms": 300,
+      "keyterms": false
     },
     "replay_speed": 1.0,
+    "recorded_on": [
+      "2026-10-22"
+    ],
     "calls": 3,
     "audio_minutes": 156.7,
     "wer": 0.1165,
@@ -101,6 +364,10 @@
       "names": 509
     },
     "speaker_accuracy": 0.7794,
+    "term_words_said": 197,
+    "term_words_right": 155,
+    "term_words_not_said": 12,
+    "term_accuracy": 0.7868,
     "by_call": {
       "SITM": {
         "earnings21_id": "4385072",
@@ -117,7 +384,99 @@
         },
         "speaker_accuracy": 0.8454,
         "speakers_found": 8,
-        "speakers_in_reference": 10
+        "speakers_in_reference": 10,
+        "keyterms_sent": 0,
+        "term_words_said": 92,
+        "term_words_right": 68,
+        "term_words_not_said": 6,
+        "term_accuracy": 0.7391,
+        "by_word": {
+          "analog": [
+            3,
+            3,
+            0
+          ],
+          "arthur": [
+            1,
+            1,
+            0
+          ],
+          "asps": [
+            1,
+            1,
+            0
+          ],
+          "chadwick": [
+            2,
+            2,
+            0
+          ],
+          "fabless": [
+            0,
+            0,
+            2
+          ],
+          "iot": [
+            8,
+            8,
+            0
+          ],
+          "mems": [
+            5,
+            4,
+            4
+          ],
+          "oems": [
+            1,
+            1,
+            0
+          ],
+          "oscillators": [
+            6,
+            6,
+            0
+          ],
+          "programmability": [
+            1,
+            1,
+            0
+          ],
+          "quartz": [
+            11,
+            7,
+            0
+          ],
+          "rajesh": [
+            6,
+            6,
+            0
+          ],
+          "resonators": [
+            19,
+            18,
+            0
+          ],
+          "semiconductor": [
+            3,
+            3,
+            0
+          ],
+          "sitime": [
+            21,
+            4,
+            0
+          ],
+          "vashist": [
+            1,
+            0,
+            0
+          ],
+          "wafers": [
+            3,
+            3,
+            0
+          ]
+        }
       },
       "HSY": {
         "earnings21_id": "4385939",
@@ -134,7 +493,84 @@
         },
         "speaker_accuracy": 0.6028,
         "speakers_found": 7,
-        "speakers_in_reference": 19
+        "speakers_in_reference": 19,
+        "keyterms_sent": 0,
+        "term_words_said": 43,
+        "term_words_right": 30,
+        "term_words_not_said": 1,
+        "term_accuracy": 0.6977,
+        "by_word": {
+          "booty": [
+            2,
+            2,
+            0
+          ],
+          "buck": [
+            2,
+            1,
+            0
+          ],
+          "cocoa": [
+            2,
+            2,
+            0
+          ],
+          "confection": [
+            1,
+            1,
+            0
+          ],
+          "confectionery": [
+            0,
+            0,
+            1
+          ],
+          "hershey": [
+            9,
+            8,
+            0
+          ],
+          "michele": [
+            8,
+            0,
+            0
+          ],
+          "peanuts": [
+            1,
+            1,
+            0
+          ],
+          "pirate": [
+            2,
+            2,
+            0
+          ],
+          "reese": [
+            5,
+            4,
+            0
+          ],
+          "snack": [
+            8,
+            7,
+            0
+          ],
+          "snacking": [
+            1,
+            1,
+            0
+          ],
+          "takeaway": [
+            1,
+            1,
+            0
+          ],
+          "voskuil": [
+            1,
+            0,
+            0
+          ]
+        }
       },
       "COP": {
         "earnings21_id": "4382825",
@@ -151,7 +587,431 @@
         },
         "speaker_accuracy": 0.8931,
         "speakers_found": 13,
-        "speakers_in_reference": 18
+        "speakers_in_reference": 18,
+        "keyterms_sent": 0,
+        "term_words_said": 62,
+        "term_words_right": 57,
+        "term_words_not_said": 5,
+        "term_accuracy": 0.9194,
+        "by_word": {
+          "acreage": [
+            3,
+            3,
+            0
+          ],
+          "appraisal": [
+            1,
+            1,
+            0
+          ],
+          "bakken": [
+            1,
+            1,
+            0
+          ],
+          "barrels": [
+            11,
+            11,
+            3
+          ],
+          "conocophillips": [
+            12,
+            10,
+            0
+          ],
+          "drilling": [
+            1,
+            1,
+            1
+          ],
+          "ghg": [
+            3,
+            1,
+            0
+          ],
+          "lance": [
+            1,
+            1,
+            0
+          ],
+          "lng": [
+            1,
+            1,
+            0
+          ],
+          "offshore": [
+            0,
+            0,
+            1
+          ],
+          "permian": [
+            8,
+            8,
+            0
+          ],
+          "reservoir": [
+            1,
+            1,
+            0
+          ],
+          "ryan": [
+            13,
+            12,
+            0
+          ],
+          "slope": [
+            1,
+            1,
+            0
+          ],
+          "unconventional": [
+            5,
+            5,
+            0
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "nova-3, company keyterms",
+    "provider": "deepgram",
+    "request": {
+      "model": "nova-3",
+      "smart_format": true,
+      "diarize": true,
+      "endpointing_ms": 300,
+      "keyterms": true
+    },
+    "replay_speed": 1.0,
+    "recorded_on": [
+      "2026-12-17"
+    ],
+    "calls": 3,
+    "audio_minutes": 156.7,
+    "wer": 0.0839,
+    "ref_words": 26419,
+    "substitutions": 795,
+    "deletions": 986,
+    "insertions": 436,
+    "numbers_error": 0.0741,
+    "names_error": 0.1532,
+    "entity_words": {
+      "numbers": 1553,
+      "names": 509
+    },
+    "speaker_accuracy": 0.7432,
+    "term_words_said": 197,
+    "term_words_right": 195,
+    "term_words_not_said": 22,
+    "term_accuracy": 0.9898,
+    "by_call": {
+      "SITM": {
+        "earnings21_id": "4385072",
+        "wer": 0.0499,
+        "ref_words": 6509,
+        "substitutions": 124,
+        "deletions": 110,
+        "insertions": 91,
+        "numbers_error": 0.0583,
+        "names_error": 0.0737,
+        "entity_words": {
+          "numbers": 515,
+          "names": 95
+        },
+        "speaker_accuracy": 0.8552,
+        "speakers_found": 7,
+        "speakers_in_reference": 10,
+        "keyterms_sent": 50,
+        "term_words_said": 92,
+        "term_words_right": 92,
+        "term_words_not_said": 9,
+        "term_accuracy": 1.0,
+        "by_word": {
+          "analog": [
+            3,
+            3,
+            0
+          ],
+          "arthur": [
+            1,
+            1,
+            1
+          ],
+          "asps": [
+            1,
+            1,
+            0
+          ],
+          "chadwick": [
+            2,
+            2,
+            0
+          ],
+          "fabless": [
+            0,
+            0,
+            3
+          ],
+          "iot": [
+            8,
+            8,
+            0
+          ],
+          "mems": [
+            5,
+            5,
+            4
+          ],
+          "oems": [
+            1,
+            1,
+            0
+          ],
+          "oscillators": [
+            6,
+            6,
+            0
+          ],
+          "programmability": [
+            1,
+            1,
+            0
+          ],
+          "quartz": [
+            11,
+            11,
+            0
+          ],
+          "rajesh": [
+            6,
+            6,
+            1
+          ],
+          "resonators": [
+            19,
+            19,
+            0
+          ],
+          "semiconductor": [
+            3,
+            3,
+            0
+          ],
+          "sitime": [
+            21,
+            21,
+            0
+          ],
+          "vashist": [
+            1,
+            1,
+            0
+          ],
+          "wafers": [
+            3,
+            3,
+            0
+          ]
+        }
+      },
+      "HSY": {
+        "earnings21_id": "4385939",
+        "wer": 0.0793,
+        "ref_words": 9118,
+        "substitutions": 173,
+        "deletions": 493,
+        "insertions": 57,
+        "numbers_error": 0.0864,
+        "names_error": 0.1506,
+        "entity_words": {
+          "names": 166,
+          "numbers": 463
+        },
+        "speaker_accuracy": 0.5032,
+        "speakers_found": 7,
+        "speakers_in_reference": 19,
+        "keyterms_sent": 50,
+        "term_words_said": 43,
+        "term_words_right": 42,
+        "term_words_not_said": 5,
+        "term_accuracy": 0.9767,
+        "by_word": {
+          "booty": [
+            2,
+            2,
+            0
+          ],
+          "buck": [
+            2,
+            1,
+            0
+          ],
+          "cocoa": [
+            2,
+            2,
+            0
+          ],
+          "confection": [
+            1,
+            1,
+            0
+          ],
+          "confectionery": [
+            0,
+            0,
+            1
+          ],
+          "hershey": [
+            9,
+            9,
+            0
+          ],
+          "michele": [
+            8,
+            8,
+            2
+          ],
+          "peanuts": [
+            1,
+            1,
+            0
+          ],
+          "pirate": [
+            2,
+            2,
+            0
+          ],
+          "reese": [
+            5,
+            5,
+            1
+          ],
+          "snack": [
+            8,
+            8,
+            0
+          ],
+          "snacking": [
+            1,
+            1,
+            0
+          ],
+          "steven": [
+            0,
+            0,
+            1
+          ],
+          "takeaway": [
+            1,
+            1,
+            0
+          ],
+          "voskuil": [
+            1,
+            1,
+            0
+          ]
+        }
+      },
+      "COP": {
+        "earnings21_id": "4382825",
+        "wer": 0.1083,
+        "ref_words": 10792,
+        "substitutions": 498,
+        "deletions": 383,
+        "insertions": 288,
+        "numbers_error": 0.0783,
+        "names_error": 0.1855,
+        "entity_words": {
+          "numbers": 575,
+          "names": 248
+        },
+        "speaker_accuracy": 0.8768,
+        "speakers_found": 14,
+        "speakers_in_reference": 18,
+        "keyterms_sent": 50,
+        "term_words_said": 62,
+        "term_words_right": 61,
+        "term_words_not_said": 8,
+        "term_accuracy": 0.9839,
+        "by_word": {
+          "acreage": [
+            3,
+            3,
+            0
+          ],
+          "appraisal": [
+            1,
+            1,
+            0
+          ],
+          "bakken": [
+            1,
+            1,
+            0
+          ],
+          "barrels": [
+            11,
+            11,
+            3
+          ],
+          "conocophillips": [
+            12,
+            12,
+            3
+          ],
+          "drilling": [
+            1,
+            1,
+            1
+          ],
+          "ghg": [
+            3,
+            3,
+            0
+          ],
+          "lance": [
+            1,
+            1,
+            0
+          ],
+          "lng": [
+            1,
+            1,
+            0
+          ],
+          "offshore": [
+            0,
+            0,
+            1
+          ],
+          "permian": [
+            8,
+            8,
+            0
+          ],
+          "reservoir": [
+            1,
+            1,
+            0
+          ],
+          "ryan": [
+            13,
+            12,
+            0
+          ],
+          "slope": [
+            1,
+            1,
+            0
+          ],
+          "unconventional": [
+            5,
+            5,
+            0
+          ]
+        }
       }
     }
   }

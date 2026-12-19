@@ -34,3 +34,43 @@ def test_labels_are_scored_on_correctly_transcribed_words() -> None:
     pairs = aligned_speakers(tokens, names, segments(hyp))
     assert diarization_accuracy(pairs) == 1.0
     assert diarization_accuracy([]) == 0.0
+
+
+def test_term_words_are_scored_said_right_and_not_said() -> None:
+    from evals.live_stt import term_score
+
+    # The reference writes "SiTime's" as "SiTimes"; "quartz" is heard as "course" once and
+    # inserted once where nobody said it.
+    tokens = ref("SiTimes model beats quartz and quartz parts", 0)
+    out = term_score(
+        tokens, "SiTime's model beats course and quartz quartz parts", ("SiTime", "quartz")
+    )
+    assert out["by_word"] == {"sitime": [1, 1, 0], "quartz": [2, 1, 1]}
+    assert (out["term_words_said"], out["term_words_right"], out["term_words_not_said"]) == (
+        3,
+        2,
+        1,
+    )
+
+
+def test_term_scoring_keeps_its_place_past_short_words() -> None:
+    from evals.live_stt import term_score
+
+    # "s" and "is" must not vanish or shift the alignment of the words after them.
+    tokens = ref("it is Michele s and Michele again", 0)
+    out = term_score(tokens, "it is Michelle s and Michele again", ("Michele Buck",))
+    assert out["by_word"]["michele"] == [2, 1, 0]
+
+
+def test_the_reference_is_cut_where_it_lines_up_with_the_transcript() -> None:
+    from evals.live_stt import reference_until
+
+    tokens = ref("good afternoon and welcome to the call", 0)
+    heard = [
+        LiveWord(w, start, start + 0.4, 0)
+        for w, start in [("good", 0.0), ("afternoon", 0.5), ("and", 1.0), ("welcome", 1.5)]
+    ] + [LiveWord("to", 2.5, 2.9, 0), LiveWord("the", 3.0, 3.4, 0)]
+    # Words ending by 2.0 s: "good afternoon and welcome".
+    assert [t.text for t in reference_until(tokens, heard, 2.0)] == [
+        "good", "afternoon", "and", "welcome",
+    ]  # fmt: skip

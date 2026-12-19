@@ -1,0 +1,69 @@
+{
+  "seconds": 900.0,
+  "ref_words": 7145,
+  "rows": [
+    {
+      "name": "nova-3",
+      "recorded_on": [
+        "2026-10-22"
+      ],
+      "wer": 0.089,
+      "ref_words": 7145,
+      "substitutions": 193,
+      "deletions": 388,
+      "insertions": 55,
+      "numbers_error": 0.1225,
+      "names_error": 0.1867,
+      "entity_words": {
+        "numbers": 555,
+        "names": 166
+      },
+      "term_words_said": 71,
+      "term_words_right": 50,
+      "term_words_not_said": 5,
+      "term_accuracy": 0.7042
+    },
+    {
+      "name": "nova-3",
+      "recorded_on": [
+        "2026-12-17"
+      ],
+      "wer": 0.0614,
+      "ref_words": 7145,
+      "substitutions": 188,
+      "deletions": 193,
+      "insertions": 58,
+      "numbers_error": 0.0865,
+      "names_error": 0.2108,
+      "entity_words": {
+        "numbers": 555,
+        "names": 166
+      },
+      "term_words_said": 71,
+      "term_words_right": 50,
+      "term_words_not_said": 4,
+      "term_accuracy": 0.7042
+    },
+    {
+      "name": "nova-3, company keyterms",
+      "recorded_on": [
+        "2026-12-17"
+      ],
+      "wer": 0.0585,
+      "ref_words": 7145,
+      "substitutions": 174,
+      "deletions": 185,
+      "insertions": 59,
+      "numbers_error": 0.0865,
+      "names_error": 0.1446,
+      "entity_words": {
+        "numbers": 555,
+        "names": 166
+      },
+      "term_words_said": 71,
+      "term_words_right": 70,
+      "term_words_not_said": 10,
+      "term_accuracy": 0.9859
+    }
+  ]
+}

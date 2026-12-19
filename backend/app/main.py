@@ -17,6 +17,7 @@ from app.chat.answer import ask, to_json
 from app.config import settings
 from app.embeddings import EmbeddingClient, EmbeddingError, get_embedding_client
 from app.filings.tenk import ITEMS
+from app.live import keyterms
 from app.live.copilot import Copilot
 from app.live.flags import FlagChecker, call_context
 from app.live.session import LiveSession, LiveSessions
@@ -34,6 +35,7 @@ async def lifespan(app: FastAPI):
         request=StreamRequest(model=settings.live_stt_model),
         log_dir=Path(settings.live_log_dir),
         copilot=lambda session: _make_copilot(app.state.pool, session),
+        keyterms=keyterms.for_audio if settings.live_stt_keyterms else None,
     )
     worker = None
     if app.state.pool is not None and settings.worker_in_api:

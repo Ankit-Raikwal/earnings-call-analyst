@@ -64,17 +64,26 @@ diarization: each of its speaker labels is matched to the reference speaker it s
 the most words with, and a word counts when its label matches its speaker.
 
 <!-- eval:live-stt -->
-| Transcript | WER | SITM WER | HSY WER | COP WER | Number words wrong | Name words wrong | Speakers right |
-|---|---|---|---|---|---|---|---|
-| Batch: whisper-large-v3 | 9.6% | 7.5% | 6.3% | 13.6% | 8.0% | 20.8% | reference turns |
-| Live: nova-3 | 11.8% | 8.4% | 9.9% | 15.5% | 10.9% | 19.1% | 76.2% |
-| Live: nova-3, numbers as spoken | 11.7% | 7.8% | 9.8% | 15.5% | 10.4% | 19.2% | 77.9% |
+| Transcript | WER | SITM WER | HSY WER | COP WER | Number words wrong | Name words wrong | Speakers right | Company terms right | Terms not said |
+|---|---|---|---|---|---|---|---|---|---|
+| Batch: whisper-large-v3 | 9.6% | 7.5% | 6.3% | 13.6% | 8.0% | 20.8% | reference turns | – | – |
+| Live: nova-3 (2026-10-22) | 11.8% | 8.4% | 9.9% | 15.5% | 10.9% | 19.1% | 76.2% | 78.7% (155/197) | 14 |
+| Live: nova-3, numbers as spoken (2026-10-22) | 11.7% | 7.8% | 9.8% | 15.5% | 10.4% | 19.2% | 77.9% | 78.7% (155/197) | 12 |
+| Live: nova-3, company keyterms (2026-12-17) | 8.4% | 5.0% | 7.9% | 10.8% | 7.4% | 15.3% | 74.3% | 99.0% (195/197) | 22 |
 
 3 calls, 157 minutes of audio, each streamed start to end at 1x. Same references and normalizer as above.
+
+| First 15 minutes of each call | WER | Number words wrong | Name words wrong | Company terms right | Terms not said |
+|---|---|---|---|---|---|
+| Live: nova-3 (2026-10-22) | 8.9% | 12.2% | 18.7% | 70.4% (50/71) | 5 |
+| Live: nova-3 (2026-12-17) | 6.1% | 8.6% | 21.1% | 70.4% (50/71) | 4 |
+| Live: nova-3, company keyterms (2026-12-17) | 5.9% | 8.6% | 14.5% | 98.6% (70/71) | 10 |
+
+3 calls, 7,145 reference words. The keyterm row is the full-call run cut at 15 minutes; the reference is cut where it lines up with that run.
 <!-- /eval:live-stt -->
 
-Live transcription costs about 2 points of WER over batch Whisper, mostly scattered
-deletions. Writing numbers and dates the way a reader expects ("11/04/2020") costs only
+In October's runs, live transcription cost about 2 points of WER over batch Whisper,
+mostly scattered deletions. Writing numbers and dates the way a reader expects ("11/04/2020") costs only
 0.1 points against the spoken form, so live mode keeps it. Of the stretches of 15 or
 more words Deepgram dropped, three are the operator's "press star one" instructions,
 one on each call, and one spans the end of an analyst's question and the start of the
@@ -84,6 +93,24 @@ and Deepgram used 6 labels: the phone-line analysts are pooled under two of them
 the executives' labels take in some analysts' words too. So live mode can't treat a
 label as one person. The two live runs differ by 2 points on speakers: streaming
 diarization isn't exactly repeatable.
+
+Generic speech models mishear what they rarely hear: the October transcripts had
+"Cytimes' fabulous model" for "SiTime's fabless model" and "the course industry" for
+"the quartz industry". So live mode now sends Deepgram keyterms: each company's
+officers, from the 10-K signatures, and up to 50 words its last 10-K before the call uses
+often but everyday English and 22 other companies' 10-Ks rarely do
+([keyterms.py](backend/app/live/keyterms.py)). A fixed rule picks the list, not a hand
+or a model, so it owes nothing to the errors already seen. The keyterm run came two
+months after the first ones, and Deepgram had improved in between: without keyterms,
+the first 15 minutes of each call went from 8.9% to 6.1% WER, mostly fewer dropped
+words. The full-call table mixes the two changes; the same-day comparison separates
+them. Keyterms barely move WER (6.1% to 5.9%), but name words wrong fall from 21% to
+15% and company terms go from 70% to 99% right. Over whole calls, "SiTime" goes from 4
+of 21 to 21 of 21, "quartz" from 7 of 11 to 11 of 11, and Hershey's CEO "Michele" from
+0 of 8 to 8 of 8. The cost is terms heard where they weren't said, 14 to 22 over the
+three calls. Three of the extra eight come from the reference itself, which writes
+"fabulous" for "fabless" and spells the CEO both "Michele" and "Michelle". The rest look
+real: "Conoco" came out as "ConocoPhillips" three times and "Art" as "Arthur" once.
 
 **Retrieval** is scored on 118 questions written by two independent annotators from 84
 sampled passages, half from the calls and half from the 10-Ks. The questions paraphrase
@@ -183,7 +210,7 @@ and how every metric is defined.
 - **Frontend:** Next.js (App Router, TypeScript, Tailwind)
 - **AI:** provider-agnostic LLM client: Groq free tier (gpt-oss-120b for analysis and chat, gpt-oss-20b for live), Claude optional; Whisper on Groq for batch STT, Deepgram for live STT; provider-agnostic embedding client (Voyage and Gemini, compared on the retrieval eval)
 - **Retrieval:** hybrid search, Postgres full-text search plus pgvector, fused by reciprocal rank
-- **Live:** the API replays a call's audio into Deepgram in real time and pushes the transcript to every open tab over a WebSocket, fanned out inside the process (no Redis); the browser plays the audio in step with it. Every half minute or so, gpt-oss-20b reads the latest stretch, works out who is speaking from how people are introduced, suggests follow-up questions and pulls out executives' claims, each tied to a quote found in the transcript; gpt-oss-120b checks the claims against the 10-K as in the batch contradiction finder
+- **Live:** the API replays a call's audio into Deepgram in real time, with keyterms picked from the company's last 10-K, and pushes the transcript to every open tab over a WebSocket, fanned out inside the process (no Redis); the browser plays the audio in step with it. Every half minute or so, gpt-oss-20b reads the latest stretch, works out who is speaking from how people are introduced, suggests follow-up questions and pulls out executives' claims, each tied to a quote found in the transcript; gpt-oss-120b checks the claims against the 10-K as in the batch contradiction finder
 
 ## Run locally
 ```bash
